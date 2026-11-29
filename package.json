@@ -11,7 +11,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "generate-markers": "tsx ./scripts/generate-markers.ts",
-    "update-avicommons": "tsx ./scripts/update-avicommons.ts"
+    "update-avicommons": "tsx ./scripts/update-avicommons.ts",
+    "screenshots": "tsx ./scripts/screenshots.ts"
   },
   "dependencies": {
     "@expo/metro-runtime": "~55.0.11",

@@ -103,6 +103,7 @@ type MapboxMapProps = {
 export type MapboxMapRef = {
   centerOnUser: () => void;
   centerOnCoordinates: (lng: number, lat: number, offsetY?: number) => void;
+  setCamera: (lng: number, lat: number, zoom: number) => void;
 };
 
 const THROTTLE_DELAY = 750;
@@ -373,13 +374,23 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
       });
     }, []);
 
+    const setCamera = useCallback((lng: number, lat: number, zoom: number) => {
+      cameraRef.current?.setCamera({
+        centerCoordinate: [lng, lat],
+        zoomLevel: zoom,
+        padding: { paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 },
+        animationDuration: 0,
+      });
+    }, []);
+
     useImperativeHandle(
       ref,
       () => ({
         centerOnUser: centerMapOnUser,
         centerOnCoordinates,
+        setCamera,
       }),
-      [centerMapOnUser, centerOnCoordinates]
+      [centerMapOnUser, centerOnCoordinates, setCamera]
     );
 
     const savedHotspotsSet = useMemo(() => new Set(savedHotspots.map((s) => s.hotspot_id)), [savedHotspots]);

@@ -15,6 +15,7 @@ import { useInstalledPacks } from "@/hooks/useInstalledPacks";
 import { useNearbySpeciesCount } from "@/hooks/useNearbySpeciesCount";
 import { usePackUpdates } from "@/hooks/usePackUpdates";
 import { useSavedLocation } from "@/hooks/useSavedLocation";
+import { useScreenshotScene } from "@/hooks/useScreenshotScene";
 import tw from "@/lib/tw";
 import { useMapStore } from "@/stores/mapStore";
 import { Ionicons } from "@expo/vector-icons";
@@ -33,6 +34,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const activeFilterCount = useActiveFilterCount();
   const router = useRouter();
+  const screenshot = useScreenshotScene({ mapRef, setIsMenuOpen, setIsFilterSheetOpen, setIsSearchOpen });
 
   const { isLoadingLocation, savedLocation, updateLocation, hadSavedLocationOnInit } = useSavedLocation();
   const {
@@ -243,7 +245,12 @@ export default function HomeScreen() {
           onSelectHotspot={handleSelectHotspotFromList}
           onSelectPlace={handleSelectPlaceFromList}
         />
-        <HotspotDialog isOpen={hotspotId !== null} hotspotId={hotspotId} onClose={handleHotspotDialogClose} />
+        <HotspotDialog
+          isOpen={hotspotId !== null}
+          hotspotId={hotspotId}
+          onClose={handleHotspotDialogClose}
+          initialIndex={screenshot.hotspotDetentIndex}
+        />
         <PlaceDialog
           isOpen={customPinCoordinates !== null || placeId !== null}
           placeId={placeId}

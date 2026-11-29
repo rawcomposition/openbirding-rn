@@ -32,6 +32,7 @@ type HotspotDialogProps = {
   onClose: () => void | false;
   dimmed?: boolean;
   onShowOnMap?: (hotspot: { id: string; lat: number; lng: number }) => void;
+  initialIndex?: number;
 };
 
 export default function HotspotDialog(props: HotspotDialogProps) {
@@ -44,7 +45,14 @@ export default function HotspotDialog(props: HotspotDialogProps) {
   );
 }
 
-function HotspotDialogContent({ isOpen, hotspotId, onClose, dimmed = false, onShowOnMap }: HotspotDialogProps) {
+function HotspotDialogContent({
+  isOpen,
+  hotspotId,
+  onClose,
+  dimmed = false,
+  onShowOnMap,
+  initialIndex,
+}: HotspotDialogProps) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -153,6 +161,7 @@ function HotspotDialogContent({ isOpen, hotspotId, onClose, dimmed = false, onSh
         isOpen={isOpen}
         onClose={onClose}
         detents={[0.4, 0.97]}
+        initialIndex={initialIndex}
         headerContent={headerContent}
         scrollable
         dimmed={dimmed}

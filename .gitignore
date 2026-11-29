@@ -46,3 +46,6 @@ lifelist.local.ts
 
 # Build artifacts
 *.tar.gz
+
+# App Store screenshots (npm run screenshots)
+/screenshots/
