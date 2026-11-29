@@ -17,7 +17,7 @@ const COOLOOLA_RECREATION_AREA = "L921853";
 const COOLOOLA = "L1257340";
 
 const config: Config = {
-  device: "iPhone 13 Pro Max",
+  device: "iPhone 17",
   timezone: "Australia/Brisbane",
   location: { lat: -25.99588, lng: 153.09531 },
   state: {
@@ -33,7 +33,7 @@ const config: Config = {
     },
   },
   shots: [
-    { name: "01-map", ...camera },
+    { name: "01-map", ...camera, settle: 5000 },
     // Shifted south so the selected hotspot sits above the half-height sheet.
     { name: "02-hotspot", ...camera, lat: -26.1, hotspot: COOLOOLA_RECREATION_AREA },
     { name: "03-hotspot-targets", ...camera, hotspot: COOLOOLA, expanded: true },
