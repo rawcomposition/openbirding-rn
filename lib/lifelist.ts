@@ -34,7 +34,7 @@ export function handleLifeListAction(code: string, speciesName: string) {
       checklistId: null,
       isManual: true,
     };
-    setLifelist([...(lifelist || []), newEntry]);
+    setLifelist([newEntry, ...(lifelist || [])]);
     Toast.show({ type: "success", text1: `Added ${speciesName} to life list` });
   }
 }
