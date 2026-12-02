@@ -212,7 +212,11 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
         : "mapbox://styles/mapbox/outdoors-v12";
     }, [currentLayer]);
 
-    const { data: hotspots = [], isFetching: isFetchingHotspots } = useQuery({
+    const {
+      data: hotspots = [],
+      isFetching: isFetchingHotspots,
+      isPlaceholderData: isShowingPreviousHotspots,
+    } = useQuery({
       queryKey: ["hotspots", bounds],
       queryFn: async () => {
         if (!bounds) return [];
@@ -471,9 +475,19 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
         setDisplayedCount(null);
         return;
       }
+      // Until the query for the new view lands, the markers are the previous view's, so a
+      // count of them would dip and then jump back on every pan.
+      if (isShowingPreviousHotspots) return;
       setInViewCount(mapCandidateHotspots.length);
       setDisplayedCount(visibleHotspotCount);
-    }, [bounds, mapCandidateHotspots.length, visibleHotspotCount, setInViewCount, setDisplayedCount]);
+    }, [
+      bounds,
+      isShowingPreviousHotspots,
+      mapCandidateHotspots.length,
+      visibleHotspotCount,
+      setInViewCount,
+      setDisplayedCount,
+    ]);
 
     const handleFeaturePress = useCallback(
       (event: any) => {
