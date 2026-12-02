@@ -11,7 +11,13 @@ import {
 import { targetRichHotspotCache } from "@/lib/targetRichHotspots";
 import tw from "@/lib/tw";
 import { OnPressEvent } from "@/lib/types";
-import { calculateDistance, findClosestFeature, getMarkerColorIndex, isWithinBounds, padBoundsBySize } from "@/lib/utils";
+import {
+  findClosestFeature,
+  getMarkerColorIndex,
+  isWithinBounds,
+  padBoundsBySize,
+  trimBoundsVertically,
+} from "@/lib/utils";
 import { useFiltersStore } from "@/stores/filtersStore";
 import { useLocationPermissionStore } from "@/stores/locationPermissionStore";
 import { useMapStore } from "@/stores/mapStore";
@@ -98,6 +104,8 @@ type MapboxMapProps = {
   placeCoordinates?: { latitude: number; longitude: number } | null;
   onTouchActiveChange?: (isActive: boolean) => void;
   overlayTop?: number;
+  // Heights of the full-width controls covering the top and bottom of the map.
+  visibleInsets?: { top: number; bottom: number };
 };
 
 export type MapboxMapRef = {
@@ -164,6 +172,7 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
       placeCoordinates,
       onTouchActiveChange,
       overlayTop,
+      visibleInsets,
     },
     ref
   ) => {
@@ -171,8 +180,8 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
     const currentLayer = useMapStore((state) => state.currentLayer);
     const placeId = useMapStore((state) => state.placeId);
     const setMapCenter = useMapStore((state) => state.setMapCenter);
-    const setViewRadiusKm = useMapStore((state) => state.setViewRadiusKm);
     const setStoreBounds = useMapStore((state) => state.setBounds);
+    const setVisibleBounds = useMapStore((state) => state.setVisibleBounds);
     const setInViewCount = useMapStore((state) => state.setInViewCount);
     const setDisplayedCount = useMapStore((state) => state.setDisplayedCount);
     const isZoomedTooFarOut = useMapStore((state) => state.isZoomedTooFarOut);
@@ -193,6 +202,7 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
 
     const [isMapReady, setIsMapReady] = useState(false);
     const [bounds, setBounds] = useState<Bounds | null>(null);
+    const [mapHeight, setMapHeight] = useState(0);
     const hasLifeList = (lifelist?.length ?? 0) > 0;
     const isTargetRichMapFiltering = targetRichEnabled && hasLifeList;
 
@@ -278,16 +288,10 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
       () =>
         throttle(async () => {
           if (!mapRef.current) return;
-          const [center, visible] = await Promise.all([mapRef.current.getCenter(), mapRef.current.getVisibleBounds()]);
+          const center = await mapRef.current.getCenter();
           setMapCenter({ lat: center[1], lng: center[0] });
-          if (visible) {
-            const [[east, north], [west, south]] = visible;
-            const widthKm = calculateDistance(center[1], west, center[1], east);
-            const heightKm = calculateDistance(south, center[0], north, center[0]);
-            setViewRadiusKm(Math.min(widthKm, heightKm) / 2);
-          }
         }, 500),
-      [setMapCenter, setViewRadiusKm]
+      [setMapCenter]
     );
 
     const readViewport = useCallback(async (): Promise<Viewport | null> => {
@@ -444,9 +448,17 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
       }
     }, [displayedHotspots, isTargetRichLoading]);
 
+    const topInset = visibleInsets?.top ?? 0;
+    const bottomInset = visibleInsets?.bottom ?? 0;
+    const visibleBounds = useMemo(() => {
+      if (!bounds || mapHeight <= 0) return bounds;
+      return trimBoundsVertically(bounds, topInset / mapHeight, bottomInset / mapHeight);
+    }, [bounds, mapHeight, topInset, bottomInset]);
+
     useEffect(() => {
       setStoreBounds(bounds);
-    }, [bounds, setStoreBounds]);
+      setVisibleBounds(visibleBounds);
+    }, [bounds, visibleBounds, setStoreBounds, setVisibleBounds]);
 
     const visibleHotspotCount = useMemo(
       () => (bounds ? displayedHotspots.filter((hotspot) => isWithinBounds(hotspot.lat, hotspot.lng, bounds)).length : 0),
@@ -513,6 +525,7 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
     return (
       <View
         style={[tw`flex-1`, style]}
+        onLayout={(event) => setMapHeight(event.nativeEvent.layout.height)}
         onTouchStart={() => setTouchActive(true)}
         onTouchEnd={() => setTouchActive(false)}
         onTouchCancel={() => setTouchActive(false)}

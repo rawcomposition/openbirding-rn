@@ -41,7 +41,7 @@ const config: Config = {
     {
       name: "05-species",
       ...camera,
-      route: `/species/whtger1?lat=${camera.lat}&lng=${camera.lng}&origin=map`,
+      route: `/species/whtger1?lat=${camera.lat}&lng=${camera.lng}`,
     },
     {
       name: "06-filters",

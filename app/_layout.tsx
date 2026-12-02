@@ -159,7 +159,7 @@ export default function RootLayout() {
               <Stack.Screen
                 name="nearby-species"
                 options={{
-                  title: "Nearby Species",
+                  title: "Species",
                   headerBackTitle: "Species",
                   headerBackButtonDisplayMode: "minimal",
                   headerStyle: { backgroundColor: "#f9fafb" },

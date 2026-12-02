@@ -1,4 +1,3 @@
-import { DEFAULT_RADIUS_INDEX } from "@/lib/nearbySpecies";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import { create } from "zustand";
@@ -37,8 +36,6 @@ type SettingsState = {
   distanceUnits: DistanceUnits;
   nearbyDisplayMode: TargetsDisplayMode;
   hotspotDisplayMode: TargetsDisplayMode;
-  nearbyRadiusIndex: number;
-  nearbyRadiusAuto: boolean;
   speciesHotspotSort: SpeciesHotspotSort;
 };
 
@@ -53,8 +50,6 @@ type SettingsActions = {
   setDistanceUnits: (units: DistanceUnits) => void;
   setNearbyDisplayMode: (mode: TargetsDisplayMode) => void;
   setHotspotDisplayMode: (mode: TargetsDisplayMode) => void;
-  setNearbyRadiusIndex: (index: number) => void;
-  setNearbyRadiusAuto: (value: boolean) => void;
   setSpeciesHotspotSort: (sort: SpeciesHotspotSort) => void;
 };
 
@@ -118,8 +113,6 @@ export const useSettingsStore = create<SettingsStore>()(
       distanceUnits: getDeviceDistanceUnits(),
       nearbyDisplayMode: "chart",
       hotspotDisplayMode: "percent",
-      nearbyRadiusIndex: DEFAULT_RADIUS_INDEX,
-      nearbyRadiusAuto: true,
       speciesHotspotSort: "best",
       setDirectionsProvider: (provider) => set({ directionsProvider: provider || null }),
       setLifelist: (lifelist) => set({ lifelist }),
@@ -131,8 +124,6 @@ export const useSettingsStore = create<SettingsStore>()(
       setDistanceUnits: (units) => set({ distanceUnits: units }),
       setNearbyDisplayMode: (mode) => set({ nearbyDisplayMode: mode }),
       setHotspotDisplayMode: (mode) => set({ hotspotDisplayMode: mode }),
-      setNearbyRadiusIndex: (index) => set({ nearbyRadiusIndex: index, nearbyRadiusAuto: false }),
-      setNearbyRadiusAuto: (value) => set({ nearbyRadiusAuto: value }),
       setSpeciesHotspotSort: (sort) => set({ speciesHotspotSort: sort }),
     }),
     {

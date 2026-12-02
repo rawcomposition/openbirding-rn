@@ -34,7 +34,6 @@ type TargetsViewProps = {
   lng: number;
   resetKey?: string;
   hotspotId?: string;
-  origin?: "user" | "map";
   onExpandSheet?: () => Promise<void>;
   aboutDataOpen: boolean;
   onAboutDataOpenChange: (open: boolean) => void;
@@ -57,7 +56,6 @@ export default function TargetsView({
   lng,
   resetKey,
   hotspotId,
-  origin,
   onExpandSheet,
   aboutDataOpen,
   onAboutDataOpenChange,
@@ -101,11 +99,10 @@ export default function TargetsView({
           lat: String(lat),
           lng: String(lng),
           ...(hotspotId ? { hotspotId } : {}),
-          ...(origin ? { origin } : {}),
         },
       });
     },
-    [router, lat, lng, hotspotId, origin]
+    [router, lat, lng, hotspotId]
   );
 
   const openRowMenu = useCallback(

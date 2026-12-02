@@ -16,7 +16,8 @@ import {
 } from "./hotspotTargets";
 import type { DistanceUnits } from "@/stores/settingsStore";
 import { NEARBY_SPECIES_MIN_PACK_FORMAT } from "./config";
-import { calculateDistance, getBoundingBoxFromLocation } from "./utils";
+import type { Bounds } from "./types";
+import { calculateDistance, clampBoundsSpan, getBoundingBoxFromLocation, getBoundsCenter } from "./utils";
 
 const KM_PER_MILE = 1.609344;
 
@@ -24,60 +25,45 @@ const MIN_OBSERVATIONS = 2;
 
 export type RadiusOption = { km: number; label: string };
 
-// Radius choices per unit system, index-aligned so a stored selection maps to a
-// comparable size if the user switches units. Labels are clean round numbers, so
-// the actual search radius differs slightly between systems.
-export const RADIUS_OPTIONS: Record<DistanceUnits, RadiusOption[]> = {
-  imperial: [
-    { km: 5 * KM_PER_MILE, label: "5 mi" },
-    { km: 10 * KM_PER_MILE, label: "10 mi" },
-    { km: 15 * KM_PER_MILE, label: "15 mi" },
-    { km: 25 * KM_PER_MILE, label: "25 mi" },
-    { km: 50 * KM_PER_MILE, label: "50 mi" },
-    { km: 100 * KM_PER_MILE, label: "100 mi" },
-    { km: 200 * KM_PER_MILE, label: "200 mi" },
-  ],
-  metric: [
-    { km: 8, label: "8 km" },
-    { km: 16, label: "16 km" },
-    { km: 25, label: "25 km" },
-    { km: 40, label: "40 km" },
-    { km: 80, label: "80 km" },
-    { km: 160, label: "160 km" },
-    { km: 320, label: "320 km" },
-  ],
-};
-
-export const DEFAULT_RADIUS_INDEX = 1;
-
-export function getRadiusOption(units: DistanceUnits, index: number): RadiusOption {
-  const options = RADIUS_OPTIONS[units];
-  return options[Math.min(Math.max(index, 0), options.length - 1)];
-}
-
 function range(from: number, to: number, step: number): number[] {
   return Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 }
 
-// When the radius follows the map view it snaps to this ladder, whose step size grows with
-// the distance so the label stays within ~10% of the view. Snapping keeps the label a clean
-// round number and stops small zoom changes from invalidating the cached query.
+// The Best Hotspots radius follows the map view and snaps to this ladder, whose step size
+// grows with the distance so the label stays within ~10% of the view. Snapping keeps the
+// label a clean round number. The first and last steps are the floor and the ceiling.
 const AUTO_RADIUS_STEPS: Record<DistanceUnits, RadiusOption[]> = {
-  imperial: [...range(1, 10, 1), ...range(15, 50, 5), ...range(60, 100, 10), ...range(125, 200, 25)].map((mi) => ({
+  imperial: [...range(5, 10, 1), ...range(15, 50, 5), ...range(60, 100, 10), ...range(125, 200, 25)].map((mi) => ({
     km: mi * KM_PER_MILE,
     label: `${mi} mi`,
   })),
-  metric: [...range(2, 10, 1), ...range(15, 50, 5), ...range(60, 100, 10), ...range(125, 200, 25), 250, 320].map(
+  metric: [...range(8, 10, 1), ...range(15, 50, 5), ...range(60, 100, 10), ...range(125, 200, 25), 250, 320].map(
     (km) => ({ km, label: `${km} km` })
   ),
 };
 
-export function getAutoRadiusOption(units: DistanceUnits, viewRadiusKm: number | null): RadiusOption {
-  if (viewRadiusKm == null || !(viewRadiusKm > 0)) return getRadiusOption(units, DEFAULT_RADIUS_INDEX);
-  return AUTO_RADIUS_STEPS[units].reduce((best, step) =>
+function getAutoRadiusOption(units: DistanceUnits, viewRadiusKm: number): RadiusOption {
+  const steps = AUTO_RADIUS_STEPS[units];
+  if (!(viewRadiusKm > 0)) return steps[0];
+  return steps.reduce((best, step) =>
     Math.abs(Math.log(step.km / viewRadiusKm)) < Math.abs(Math.log(best.km / viewRadiusKm)) ? step : best
   );
 }
+
+export type HotspotSearchRadius = RadiusOption & { lat: number; lng: number };
+
+export function getHotspotSearchRadius(bounds: Bounds, units: DistanceUnits): HotspotSearchRadius {
+  const center = getBoundsCenter(bounds);
+  const widthKm = calculateDistance(center.lat, bounds.west, center.lat, bounds.east);
+  const heightKm = calculateDistance(bounds.south, center.lng, bounds.north, center.lng);
+  return { ...center, ...getAutoRadiusOption(units, Math.min(widthKm, heightKm) / 2) };
+}
+
+// Each side of the area species are calculated for. Grid cells are ~6.4 km apart and matched
+// by center point, so the floor keeps a tight zoom from containing none; the ceiling bounds
+// how many cells a wide view has to parse.
+const SPECIES_AREA_MIN_KM = 14;
+const SPECIES_AREA_MAX_KM = 570;
 
 export const NEARBY_MIN_PERCENTAGE = 0.1;
 
@@ -103,49 +89,30 @@ export function formatNearbySpeciesCount({ count, isTargetsOnly }: NearbySpecies
   return `${count.toLocaleString()} ${noun}`;
 }
 
-type LatLng = { lat: number; lng: number };
-
-const AUTO_SNAP_KM = 1;
-
-export function isMapCenteredOnUser(mapCenter: LatLng | null, userLocation: LatLng | null): boolean {
-  return (
-    !!userLocation &&
-    !!mapCenter &&
-    calculateDistance(mapCenter.lat, mapCenter.lng, userLocation.lat, userLocation.lng) <= AUTO_SNAP_KM
-  );
-}
-
 export type NearbySpeciesRaw = {
   data: RawHotspotTargetData | null;
   version: string | null;
 };
 
 // Fetching and JSON-parsing hundreds of grid cells is the expensive part, so it runs once
-// per (center, radius) and is cached; month filtering happens in aggregateNearbySpecies so
-// toggling months never re-parses.
-export async function getNearbySpeciesRaw(
-  lat: number,
-  lng: number,
-  radiusKm: number,
-  signal?: AbortSignal
-): Promise<NearbySpeciesRaw> {
-  const bounds = getBoundingBoxFromLocation(lat, lng, radiusKm);
-  const rows = await getGridCellsWithinBounds(bounds);
+// per map area and is cached; month filtering happens in aggregateNearbySpecies so toggling
+// months never re-parses.
+export async function getNearbySpeciesRaw(bounds: Bounds, signal?: AbortSignal): Promise<NearbySpeciesRaw> {
+  const area = clampBoundsSpan(bounds, SPECIES_AREA_MIN_KM, SPECIES_AREA_MAX_KM);
+  const rows = await getGridCellsWithinBounds(area);
 
-  const withinRadius = rows.filter((row) => calculateDistance(lat, lng, row.lat, row.lng) <= radiusKm);
+  console.log(`[nearbySpecies] ${rows.length} grid cells in map area`);
 
-  console.log(`[nearbySpecies] ${withinRadius.length} grid cells within ${radiusKm.toFixed(2)} km (${rows.length} in bbox)`);
-
-  if (withinRadius.length === 0) {
+  if (rows.length === 0) {
     return { data: null, version: null };
   }
 
-  const version = withinRadius.find((row) => row.version)?.version ?? null;
+  const version = rows.find((row) => row.version)?.version ?? null;
 
-  // Yield to the event loop periodically so large radii don't freeze the UI mid-parse.
+  // Yield to the event loop periodically so large areas don't freeze the UI mid-parse.
   const parsed: RawHotspotTargetData[] = [];
-  for (let i = 0; i < withinRadius.length; i++) {
-    parsed.push(parseHotspotTargetData(withinRadius[i].data));
+  for (let i = 0; i < rows.length; i++) {
+    parsed.push(parseHotspotTargetData(rows[i].data));
     if (i % 100 === 99) {
       await new Promise((resolve) => setTimeout(resolve, 0));
       if (signal?.aborted) throw new Error("Nearby species query cancelled");

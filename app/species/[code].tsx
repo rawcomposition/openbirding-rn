@@ -6,7 +6,6 @@ import MonthlyBarChart from "@/components/MonthlyBarChart";
 import SpinnerPill from "@/components/SpinnerPill";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import { useLocation } from "@/hooks/useLocation";
-import { useNearbyRadius } from "@/hooks/useNearbyRadius";
 import { usePinnedTargets } from "@/hooks/usePinnedTargets";
 import { useTaxonomy } from "@/hooks/useTaxonomy";
 import { getTargetsForHotspot } from "@/lib/database";
@@ -14,6 +13,7 @@ import { getLifeListMenuProps, handleLifeListAction } from "@/lib/lifelist";
 import {
   aggregateNearbySpecies,
   getBestHotspotsForSpecies,
+  getHotspotSearchRadius,
   getNearbySpeciesRaw,
   SpeciesHotspot,
 } from "@/lib/nearbySpecies";
@@ -45,18 +45,21 @@ export default function SpeciesDetailPage() {
 function SpeciesDetailContent() {
   const navigation = useNavigation();
   const router = useRouter();
-  const params = useLocalSearchParams<{ code: string; lat: string; lng: string; hotspotId?: string; origin?: string }>();
+  const params = useLocalSearchParams<{ code: string; lat: string; lng: string; hotspotId?: string }>();
   const code = params.code;
   const lat = Number(params.lat);
   const lng = Number(params.lng);
   const hotspotId = params.hotspotId;
-  const origin = params.origin;
 
   const selectedMonths = useSettingsStore((s) => s.targetMonths);
   const distanceUnits = useSettingsStore((s) => s.distanceUnits);
   const sort = useSettingsStore((s) => s.speciesHotspotSort);
   const setSort = useSettingsStore((s) => s.setSpeciesHotspotSort);
-  const radius = useNearbyRadius();
+  const visibleBounds = useMapStore((s) => s.visibleBounds);
+  const hotspotSearch = useMemo(
+    () => (visibleBounds ? getHotspotSearchRadius(visibleBounds, distanceUnits) : null),
+    [visibleBounds, distanceUnits]
+  );
   const useMiles = distanceUnits === "imperial";
 
   const [openHotspotId, setOpenHotspotId] = useState<string | null>(null);
@@ -82,9 +85,9 @@ function SpeciesDetailContent() {
   });
 
   const { data: nearbyRaw, isLoading: isLoadingNearby } = useQuery({
-    queryKey: ["nearbySpecies", lat, lng, radius.km],
-    queryFn: () => getNearbySpeciesRaw(lat, lng, radius.km),
-    enabled: !hotspotId && Number.isFinite(lat) && Number.isFinite(lng),
+    queryKey: ["nearbySpecies", visibleBounds],
+    queryFn: ({ signal }) => getNearbySpeciesRaw(visibleBounds!, signal),
+    enabled: !hotspotId && visibleBounds !== null,
     placeholderData: (prev) => prev,
   });
   const target = useMemo(() => {
@@ -96,16 +99,20 @@ function SpeciesDetailContent() {
   const isLoadingChart = hotspotId ? isLoadingHotspotTargets : isLoadingNearby;
 
   const { data: hotspots, isLoading: isLoadingHotspots } = useQuery({
-    queryKey: ["speciesHotspots", code, lat, lng, radius.km, selectedMonths],
+    queryKey: ["speciesHotspots", code, hotspotSearch?.lat, hotspotSearch?.lng, hotspotSearch?.km, selectedMonths],
     queryFn: () =>
-      getBestHotspotsForSpecies(lat, lng, radius.km, code, selectedMonths.length > 0 ? selectedMonths : undefined),
-    enabled: !hotspotId && Number.isFinite(lat) && Number.isFinite(lng),
+      getBestHotspotsForSpecies(
+        hotspotSearch!.lat,
+        hotspotSearch!.lng,
+        hotspotSearch!.km,
+        code,
+        selectedMonths.length > 0 ? selectedMonths : undefined
+      ),
+    enabled: !hotspotId && hotspotSearch !== null,
     placeholderData: (prev) => prev,
   });
 
-  const chartCaption = hotspotId
-    ? "At this location"
-    : `Within ~${radius.label} of ${origin === "user" ? "your location" : "map center"}`;
+  const chartCaption = hotspotId ? "At this location" : "In map area";
 
   const userIsNearby =
     !!userLocation &&
@@ -263,6 +270,9 @@ function SpeciesDetailContent() {
             <Text style={tw`text-base font-semibold text-gray-900`}>Top Hotspots</Text>
             {sortedHotspots.length > 1 && <SortToggle sort={sort} onChange={setSort} />}
           </View>
+          {hotspotSearch ? (
+            <Text style={tw`text-xs text-gray-500 mt-0.5`}>Within {hotspotSearch.label} of map center</Text>
+          ) : null}
 
           {sortedHotspots.length > 0 ? (
             <View style={tw`bg-white border border-gray-200/80 rounded-2xl mt-3 overflow-hidden`}>
@@ -283,7 +293,9 @@ function SpeciesDetailContent() {
             <View style={tw`mt-3 bg-gray-100 border border-gray-200/80 rounded-lg p-4 flex-row items-center`}>
               <Ionicons name="alert-circle" size={20} color={tw.color("gray-400")} style={tw`mr-3`} />
               <Text style={tw`text-sm text-gray-600 flex-1`}>
-                No hotspots have reported this species within ~{radius.label}.
+                {hotspotSearch
+                  ? `No hotspots have reported this species within ${hotspotSearch.label} of map center.`
+                  : "Zoom in on the map to see hotspots for this species."}
               </Text>
             </View>
           )}

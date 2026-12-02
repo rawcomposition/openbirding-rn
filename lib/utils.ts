@@ -198,6 +198,85 @@ export function getBoundingBoxFromLocation(lat: number, lng: number, radiusKm: n
   };
 }
 
+const KM_PER_DEGREE = 111;
+const MAX_MERCATOR_LAT = 85.051129;
+
+function toMercatorY(lat: number): number {
+  const clamped = Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat));
+  return Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360));
+}
+
+function fromMercatorY(y: number): number {
+  return (Math.atan(Math.sinh(y)) * 180) / Math.PI;
+}
+
+function wrapLng(lng: number): number {
+  if (lng > 180) return lng - 360;
+  if (lng < -180) return lng + 360;
+  return lng;
+}
+
+// Width in degrees; west > east means the box crosses the date line.
+function getLngSpan(bounds: Bbox): number {
+  return bounds.west > bounds.east ? bounds.east + 360 - bounds.west : bounds.east - bounds.west;
+}
+
+// Moves the top and bottom edges inward by the given fractions of the view height. The map
+// is Web Mercator, so screen fractions are interpolated there rather than in degrees.
+export function trimBoundsVertically(bounds: Bbox, topFraction: number, bottomFraction: number): Bbox {
+  const top = Math.max(0, topFraction);
+  const bottom = Math.max(0, bottomFraction);
+  if (!(top + bottom < 1) || (top === 0 && bottom === 0)) return bounds;
+
+  const northY = toMercatorY(bounds.north);
+  const southY = toMercatorY(bounds.south);
+  const height = northY - southY;
+
+  return {
+    ...bounds,
+    north: fromMercatorY(northY - height * top),
+    south: fromMercatorY(southY + height * bottom),
+  };
+}
+
+export function getBoundsCenter(bounds: Bbox): { lat: number; lng: number } {
+  return {
+    lat: (bounds.north + bounds.south) / 2,
+    lng: wrapLng(bounds.west + getLngSpan(bounds) / 2),
+  };
+}
+
+export function clampBoundsSpan(bounds: Bbox, minKm: number, maxKm: number): Bbox {
+  const center = getBoundsCenter(bounds);
+  const kmPerLngDegree = KM_PER_DEGREE * Math.cos((center.lat * Math.PI) / 180);
+  const heightKm = (bounds.north - bounds.south) * KM_PER_DEGREE;
+  const widthKm = getLngSpan(bounds) * kmPerLngDegree;
+  const clampKm = (km: number) => Math.min(maxKm, Math.max(minKm, km));
+
+  const clamped = { ...bounds };
+
+  const targetHeightKm = clampKm(heightKm);
+  if (targetHeightKm !== heightKm) {
+    const halfDegrees = targetHeightKm / 2 / KM_PER_DEGREE;
+    clamped.north = Math.min(90, center.lat + halfDegrees);
+    clamped.south = Math.max(-90, center.lat - halfDegrees);
+  }
+
+  const targetWidthKm = clampKm(widthKm);
+  if (targetWidthKm !== widthKm) {
+    const halfDegrees = targetWidthKm / 2 / kmPerLngDegree;
+    if (halfDegrees >= 180) {
+      clamped.west = -180;
+      clamped.east = 180;
+    } else {
+      clamped.west = wrapLng(center.lng - halfDegrees);
+      clamped.east = wrapLng(center.lng + halfDegrees);
+    }
+  }
+
+  return clamped;
+}
+
 export function findClosestFeature(features: GeoJSON.Feature[], tapLocation: [number, number]) {
   if (!features || features.length === 0 || !tapLocation) return null;
 

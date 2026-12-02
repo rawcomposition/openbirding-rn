@@ -60,7 +60,7 @@ export function useScreenshotScene(controls: Controls) {
 
       if (scene.lat != null && scene.lng != null) {
         mapRef.current?.setCamera(scene.lng, scene.lat, scene.zoom ?? 10);
-        // Let the map store catch up; Nearby Species reads its center from there.
+        // Let the map store catch up; the species list reads the visible bounds from there.
         await sleep(1500);
       }
 

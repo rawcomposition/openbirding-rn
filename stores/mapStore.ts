@@ -8,6 +8,10 @@ type MapStore = {
   setCurrentLayer: (layer: MapLayerType) => void;
   bounds: Bounds | null;
   setBounds: (bounds: Bounds | null) => void;
+  // The part of the map not covered by the search bar or the bottom buttons. Species are
+  // calculated from this; hotspots use the full `bounds`.
+  visibleBounds: Bounds | null;
+  setVisibleBounds: (bounds: Bounds | null) => void;
   inViewCount: number | null;
   setInViewCount: (count: number | null) => void;
   displayedCount: number | null;
@@ -22,8 +26,6 @@ type MapStore = {
   setIsHotspotListOpen: (isOpen: boolean) => void;
   mapCenter: { lat: number; lng: number } | null;
   setMapCenter: (center: { lat: number; lng: number } | null) => void;
-  viewRadiusKm: number | null;
-  setViewRadiusKm: (radiusKm: number | null) => void;
   isZoomedTooFarOut: boolean;
   setIsZoomedTooFarOut: (zoomed: boolean) => void;
   isBottomSheetExpanded: boolean;
@@ -41,6 +43,8 @@ export const useMapStore = create<MapStore>((set) => ({
   setCurrentLayer: (layer) => set({ currentLayer: layer }),
   bounds: null,
   setBounds: (bounds) => set({ bounds }),
+  visibleBounds: null,
+  setVisibleBounds: (bounds) => set({ visibleBounds: bounds }),
   inViewCount: null,
   setInViewCount: (count) => set({ inViewCount: count }),
   displayedCount: null,
@@ -55,8 +59,6 @@ export const useMapStore = create<MapStore>((set) => ({
   setIsHotspotListOpen: (isOpen) => set({ isHotspotListOpen: isOpen }),
   mapCenter: null,
   setMapCenter: (center) => set({ mapCenter: center }),
-  viewRadiusKm: null,
-  setViewRadiusKm: (radiusKm) => set({ viewRadiusKm: radiusKm }),
   isZoomedTooFarOut: false,
   setIsZoomedTooFarOut: (zoomed) => set({ isZoomedTooFarOut: zoomed }),
   isBottomSheetExpanded: false,

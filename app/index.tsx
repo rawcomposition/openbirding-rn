@@ -205,6 +205,10 @@ export default function HomeScreen() {
           placeCoordinates={customPinCoordinates}
           onTouchActiveChange={handleMapTouchActiveChange}
           overlayTop={belowSearchBar}
+          visibleInsets={{
+            top: searchBarTop + HOME_SEARCH_BAR_HEIGHT,
+            bottom: controlsBottom + MAP_VIEW_CONTROLS_HEIGHT,
+          }}
         />
         <View style={[tw`absolute left-4 right-4`, { top: searchBarTop }]}>
           <HomeSearchBar
