@@ -1,13 +1,15 @@
 import { useLocation } from "@/hooks/useLocation";
+import { parseCoordinates } from "@/lib/coordinates";
 import { getSavedHotspots, getSavedPlaces, searchHotspots } from "@/lib/database";
 import tw from "@/lib/tw";
 import { Hotspot, SavedPlace } from "@/lib/types";
 import { calculateDistance } from "@/lib/utils";
 import { useMapStore } from "@/stores/mapStore";
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { FlashList } from "@shopify/flash-list";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import BaseBottomSheet from "./BaseBottomSheet";
 import HotspotItem from "./HotspotItem";
 import IconButton from "./IconButton";
@@ -19,6 +21,7 @@ type SearchSheetProps = {
   onClose: () => void;
   onSelectHotspot: (hotspotId: string, lat: number, lng: number) => void;
   onSelectPlace: (placeId: string, lat: number, lng: number) => void;
+  onSelectCoordinates: (lat: number, lng: number) => void;
 };
 
 const MIN_QUERY = 2;
@@ -29,10 +32,17 @@ type HotspotWithDistance = Hotspot & { distance?: number };
 
 type SearchRow =
   | { type: "section"; key: string; title: string }
+  | { type: "coordinates"; key: string; lat: number; lng: number }
   | { type: "place"; key: string; place: PlaceWithDistance }
   | { type: "hotspot"; key: string; hotspot: HotspotWithDistance };
 
-export default function SearchSheet({ isOpen, onClose, onSelectHotspot, onSelectPlace }: SearchSheetProps) {
+export default function SearchSheet({
+  isOpen,
+  onClose,
+  onSelectHotspot,
+  onSelectPlace,
+  onSelectCoordinates,
+}: SearchSheetProps) {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const dismissRef = useRef<(() => Promise<void>) | null>(null);
@@ -116,8 +126,13 @@ export default function SearchSheet({ isOpen, onClose, onSelectHotspot, onSelect
     return decorated;
   }, [hotspotResults, debouncedQuery, hotspotQueryEnabled, withDistance]);
 
+  const coordinates = useMemo(() => parseCoordinates(query), [query]);
+
   const rows = useMemo<SearchRow[]>(() => {
     const result: SearchRow[] = [];
+    if (coordinates) {
+      result.push({ type: "coordinates", key: "coordinates", lat: coordinates.lat, lng: coordinates.lng });
+    }
     if (matchingPlaces.length > 0) {
       result.push({ type: "section", key: "section:saved", title: "Saved locations" });
       for (const place of matchingPlaces) {
@@ -131,7 +146,7 @@ export default function SearchSheet({ isOpen, onClose, onSelectHotspot, onSelect
       }
     }
     return result;
-  }, [matchingPlaces, rankedHotspots]);
+  }, [coordinates, matchingPlaces, rankedHotspots]);
 
   const handleSelectHotspot = useCallback(
     async (hotspot: HotspotWithDistance) => {
@@ -149,6 +164,14 @@ export default function SearchSheet({ isOpen, onClose, onSelectHotspot, onSelect
     [onSelectPlace]
   );
 
+  const handleSelectCoordinates = useCallback(
+    async (lat: number, lng: number) => {
+      await dismissRef.current?.();
+      onSelectCoordinates(lat, lng);
+    },
+    [onSelectCoordinates]
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: SearchRow }) => {
       if (item.type === "section") {
@@ -158,18 +181,41 @@ export default function SearchSheet({ isOpen, onClose, onSelectHotspot, onSelect
           </Text>
         );
       }
+      if (item.type === "coordinates") {
+        return (
+          <Pressable
+            onPress={() => handleSelectCoordinates(item.lat, item.lng)}
+            cancelable={false}
+            style={({ pressed }) => [
+              tw`flex-row items-center px-4 py-3 border-b border-gray-200/50`,
+              pressed && tw`opacity-70`,
+            ]}
+          >
+            <View style={tw`flex-1`}>
+              <Text style={tw`text-gray-900 text-base font-medium`}>Go to coordinates</Text>
+              <View style={tw`flex-row items-center mt-1`}>
+                <Ionicons name="location-outline" size={14} color={tw.color("gray-600")} style={tw`mr-2`} />
+                <Text style={tw`text-gray-600 text-sm`}>
+                  {item.lat}, {item.lng}
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={tw.color("gray-400")} style={tw`ml-2`} />
+          </Pressable>
+        );
+      }
       if (item.type === "place") {
         return <PlaceItem item={item.place} onSelect={handleSelectPlace} />;
       }
       return <HotspotItem item={item.hotspot} onSelect={handleSelectHotspot} isSaved={savedHotspotsSet.has(item.hotspot.id)} />;
     },
-    [handleSelectHotspot, handleSelectPlace, savedHotspotsSet]
+    [handleSelectCoordinates, handleSelectHotspot, handleSelectPlace, savedHotspotsSet]
   );
 
   const keyExtractor = useCallback((item: SearchRow) => item.key, []);
 
   const isSearching = query.trim().length >= MIN_QUERY;
-  const emptyMessage = isSearching ? "No matches" : "Search for hotspots or saved locations";
+  const emptyMessage = isSearching ? "No matches" : "Search for hotspots, saved locations, or coordinates";
 
   const headerContent = (dismiss: () => Promise<void>) => {
     dismissRef.current = dismiss;

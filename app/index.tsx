@@ -177,6 +177,18 @@ export default function HomeScreen() {
     [setCustomPinCoordinates, setHotspotId, setPlaceId]
   );
 
+  const handleSelectCoordinatesFromSearch = useCallback(
+    (lat: number, lng: number) => {
+      setHotspotId(null);
+      setPlaceId(null);
+      setCustomPinCoordinates({ latitude: lat, longitude: lng });
+      setTimeout(() => {
+        mapRef.current?.centerOnCoordinates(lng, lat, 200);
+      }, 500);
+    },
+    [setCustomPinCoordinates, setHotspotId, setPlaceId]
+  );
+
   if (isLoadingLocation) return null;
 
   const initialCenter = savedLocation?.center ?? [-98.5, 39.5];
@@ -248,6 +260,7 @@ export default function HomeScreen() {
           onClose={handleCloseSearch}
           onSelectHotspot={handleSelectHotspotFromList}
           onSelectPlace={handleSelectPlaceFromList}
+          onSelectCoordinates={handleSelectCoordinatesFromSearch}
         />
         <HotspotDialog
           isOpen={hotspotId !== null}

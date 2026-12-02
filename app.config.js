@@ -4,7 +4,7 @@ module.exports = ({ config }) => ({
     ...(config.expo || {}),
     name: "OpenBirding",
     slug: "OpenBirding",
-    version: "2.2.0",
+    version: "2.2.1",
     orientation: "portrait",
     icon: "./assets/images/logo.png",
     scheme: "openbirding",
