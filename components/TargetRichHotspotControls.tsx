@@ -55,7 +55,7 @@ export default function TargetRichHotspotControls({
     <View style={tw`gap-3`}>
       <View style={tw`flex-row items-center justify-between`}>
         <View style={tw`flex-1 pr-4`}>
-          <Text style={tw`text-base font-medium text-gray-900`}>Target-Rich Hotspots</Text>
+          <Text style={tw`text-base font-medium text-gray-900`}>Target-rich hotspots</Text>
         </View>
         <Switch disabled={!hasLifeList} value={hasLifeList && enabled} onValueChange={setEnabled} />
       </View>
