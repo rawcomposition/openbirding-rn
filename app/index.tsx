@@ -53,9 +53,8 @@ export default function HomeScreen() {
   const { data: installedPacks, isLoading: isLoadingInstalledPacks } = useInstalledPacks();
   const { updateCount } = usePackUpdates();
   const hotspotCount = useMapStore((s) => s.displayedCount);
-  const isZoomedTooFarOut = useMapStore((s) => s.isZoomedTooFarOut);
   const hasInstalledPacks = isLoadingInstalledPacks || installedPacks.size > 0;
-  const speciesCount = useNearbySpeciesCount(installedPacks.size > 0 && !isZoomedTooFarOut);
+  const speciesCount = useNearbySpeciesCount(installedPacks.size > 0);
 
   const handleMapPress = (_event: any) => {
     if (isMenuOpen) handleCloseBottomSheet();

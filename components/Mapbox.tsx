@@ -202,6 +202,7 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
 
     const [isMapReady, setIsMapReady] = useState(false);
     const [bounds, setBounds] = useState<Bounds | null>(null);
+    const [speciesBounds, setSpeciesBounds] = useState<Bounds | null>(null);
     const [mapHeight, setMapHeight] = useState(0);
     const hasLifeList = (lifelist?.length ?? 0) > 0;
     const isTargetRichMapFiltering = targetRichEnabled && hasLifeList;
@@ -268,8 +269,11 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
           if (requestId !== viewportRequestRef.current) return;
         }
         const nextBounds = isTooFarOut ? null : viewport.bounds;
+        // Species are cheap to compute, so they ignore the hotspot density cutoff.
+        const nextSpeciesBounds = viewport.zoom < ABSOLUTE_MIN_ZOOM ? null : viewport.bounds;
         setIsZoomedTooFarOut(isTooFarOut);
         setBounds((currentBounds) => (areBoundsEquivalent(currentBounds, nextBounds) ? currentBounds : nextBounds));
+        setSpeciesBounds((current) => (areBoundsEquivalent(current, nextSpeciesBounds) ? current : nextSpeciesBounds));
       },
       [setIsZoomedTooFarOut]
     );
@@ -455,9 +459,9 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
     const topInset = visibleInsets?.top ?? 0;
     const bottomInset = visibleInsets?.bottom ?? 0;
     const visibleBounds = useMemo(() => {
-      if (!bounds || mapHeight <= 0) return bounds;
-      return trimBoundsVertically(bounds, topInset / mapHeight, bottomInset / mapHeight);
-    }, [bounds, mapHeight, topInset, bottomInset]);
+      if (!speciesBounds || mapHeight <= 0) return speciesBounds;
+      return trimBoundsVertically(speciesBounds, topInset / mapHeight, bottomInset / mapHeight);
+    }, [speciesBounds, mapHeight, topInset, bottomInset]);
 
     useEffect(() => {
       setStoreBounds(bounds);
