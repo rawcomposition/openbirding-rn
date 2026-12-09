@@ -18,6 +18,7 @@ export type ScreenshotFilters = {
   targetRichEnabled?: boolean;
   minTargets?: number;
   minTargetFrequency?: number;
+  minChecklists?: number;
 };
 
 // Each key present replaces that data on the device; packs not listed are uninstalled.

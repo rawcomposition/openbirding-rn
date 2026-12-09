@@ -7,12 +7,19 @@ const COMPUTE_BATCH_SIZE = 50;
 
 export type TargetRichHotspotBasis = {
   cacheKey: string;
-  lifeListCodes: ReadonlySet<string>;
-  excludedCodes: ReadonlySet<string>;
   selectedMonths: number[];
-  minTargets: number;
-  minTargetFrequency: number;
+  minChecklists: number;
+  targets: {
+    seenCodes: ReadonlySet<string>;
+    minTargets: number;
+    minTargetFrequency: number;
+  } | null;
 };
+
+export function normalizeMinChecklists(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.floor(value));
+}
 
 export function normalizeMinTargets(value: number): number {
   if (!Number.isFinite(value)) return 1;
@@ -28,33 +35,42 @@ export function createTargetRichHotspotBasis(params: {
   lifelist: LifeListEntry[] | null;
   lifelistExclusions: string[] | null;
   targetMonths: number[];
+  targetRichEnabled: boolean;
   minTargets: number;
   minTargetFrequency: number;
+  minChecklists: number;
 }): TargetRichHotspotBasis | null {
-  const lifeListCodes = [...new Set((params.lifelist ?? []).map((entry) => entry.code))].sort();
+  const hasLifeList = (params.lifelist?.length ?? 0) > 0;
+  const targetsActive = params.targetRichEnabled && hasLifeList;
+  const minChecklists = normalizeMinChecklists(params.minChecklists);
 
-  if (lifeListCodes.length === 0) {
+  if (!targetsActive && minChecklists === 0) {
     return null;
   }
 
-  const excludedCodes = [...new Set(params.lifelistExclusions ?? [])].sort();
   const selectedMonths = [...new Set(params.targetMonths)].sort((a, b) => a - b);
+
+  if (!targetsActive) {
+    return {
+      cacheKey: JSON.stringify({ selectedMonths, minChecklists }),
+      selectedMonths,
+      minChecklists,
+      targets: null,
+    };
+  }
+
+  const excludedCodes = new Set(params.lifelistExclusions ?? []);
+  const seenCodes = [...new Set((params.lifelist ?? []).map((entry) => entry.code))]
+    .filter((code) => !excludedCodes.has(code))
+    .sort();
   const minTargets = normalizeMinTargets(params.minTargets);
   const minTargetFrequency = normalizeMinTargetFrequency(params.minTargetFrequency);
 
   return {
-    cacheKey: JSON.stringify({
-      lifeListCodes,
-      excludedCodes,
-      selectedMonths,
-      minTargets,
-      minTargetFrequency,
-    }),
-    lifeListCodes: new Set(lifeListCodes),
-    excludedCodes: new Set(excludedCodes),
+    cacheKey: JSON.stringify({ selectedMonths, minChecklists, seenCodes, minTargets, minTargetFrequency }),
     selectedMonths,
-    minTargets,
-    minTargetFrequency,
+    minChecklists,
+    targets: { seenCodes: new Set(seenCodes), minTargets, minTargetFrequency },
   };
 }
 
@@ -75,8 +91,13 @@ function matchesTargetRichHotspot(rawData: string, basis: TargetRichHotspotBasis
   const monthIndices = getMonthIndices(parsed, basis.selectedMonths);
   const totalSamples = getTotalSamplesForMonths(parsed, monthIndices);
 
-  if (totalSamples === 0) {
+  if (totalSamples === 0 || totalSamples < basis.minChecklists) {
     return false;
+  }
+
+  const targets = basis.targets;
+  if (!targets) {
+    return true;
   }
 
   let qualifyingSpeciesCount = 0;
@@ -84,7 +105,7 @@ function matchesTargetRichHotspot(rawData: string, basis: TargetRichHotspotBasis
   for (const speciesEntry of parsed.species) {
     const speciesCode = String(speciesEntry[0]);
 
-    if (basis.lifeListCodes.has(speciesCode) || basis.excludedCodes.has(speciesCode)) {
+    if (targets.seenCodes.has(speciesCode)) {
       continue;
     }
 
@@ -98,9 +119,9 @@ function matchesTargetRichHotspot(rawData: string, basis: TargetRichHotspotBasis
     }
 
     const percentage = (observations / totalSamples) * 100;
-    if (percentage >= basis.minTargetFrequency) {
+    if (percentage >= targets.minTargetFrequency) {
       qualifyingSpeciesCount += 1;
-      if (qualifyingSpeciesCount >= basis.minTargets) {
+      if (qualifyingSpeciesCount >= targets.minTargets) {
         return true;
       }
     }

@@ -189,7 +189,7 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
     const showAttribution = useMapStore((state) => state.isMapAttributionOpen);
     const setShowAttribution = useMapStore((state) => state.setIsMapAttributionOpen);
     const { status: permissionStatus } = useLocationPermissionStore();
-    const { showSavedOnly, targetRichEnabled } = useFiltersStore();
+    const { showSavedOnly, targetRichEnabled, minChecklists } = useFiltersStore();
     const lifelist = useSettingsStore((state) => state.lifelist);
 
     const mapRef = useRef<Mapbox.MapView>(null);
@@ -205,7 +205,7 @@ const MapboxMap = forwardRef<MapboxMapRef, MapboxMapProps>(
     const [speciesBounds, setSpeciesBounds] = useState<Bounds | null>(null);
     const [mapHeight, setMapHeight] = useState(0);
     const hasLifeList = (lifelist?.length ?? 0) > 0;
-    const isTargetRichMapFiltering = targetRichEnabled && hasLifeList;
+    const isTargetRichMapFiltering = (targetRichEnabled && hasLifeList) || minChecklists > 0;
 
     const mapStyle = useMemo(() => {
       return currentLayer === "satellite"

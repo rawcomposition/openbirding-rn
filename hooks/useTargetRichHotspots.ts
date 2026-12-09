@@ -45,6 +45,7 @@ export function useTargetRichHotspots(
   const targetRichEnabled = useFiltersStore((state) => state.targetRichEnabled);
   const minTargets = useFiltersStore((state) => state.minTargets);
   const minTargetFrequency = useFiltersStore((state) => state.minTargetFrequency);
+  const minChecklists = useFiltersStore((state) => state.minChecklists);
   const lifelist = useSettingsStore((state) => state.lifelist);
   const lifelistExclusions = useSettingsStore((state) => state.lifelistExclusions);
   const targetMonths = useSettingsStore((state) => state.targetMonths);
@@ -55,10 +56,12 @@ export function useTargetRichHotspots(
         lifelist,
         lifelistExclusions,
         targetMonths,
+        targetRichEnabled,
         minTargets,
         minTargetFrequency,
+        minChecklists,
       }),
-    [lifelist, lifelistExclusions, targetMonths, minTargets, minTargetFrequency]
+    [lifelist, lifelistExclusions, targetMonths, targetRichEnabled, minTargets, minTargetFrequency, minChecklists]
   );
 
   const cacheGeneration = useSyncExternalStore(
@@ -66,8 +69,8 @@ export function useTargetRichHotspots(
     getTargetRichHotspotCacheGeneration
   );
 
-  const hasLifeList = basis !== null;
-  const isActive = targetRichEnabled && hasLifeList;
+  const hasLifeList = (lifelist?.length ?? 0) > 0;
+  const isActive = basis !== null;
   const isEnabled = options.enabled ?? true;
   const candidateKey = useMemo(() => hotspotIds.join("|"), [hotspotIds]);
   const stableHotspotIdsRef = useRef(hotspotIds);

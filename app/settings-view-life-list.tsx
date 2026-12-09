@@ -99,7 +99,7 @@ function LifeListItem({
     {
       items: [
         {
-          label: isExcluded ? "Remove Exclusion" : "Exclude from Targets",
+          label: isExcluded ? "Remove Exclusion" : "Exclude from Life List",
           icon: (
             <Ionicons
               name={isExcluded ? "return-up-back-outline" : "eye-off-outline"}

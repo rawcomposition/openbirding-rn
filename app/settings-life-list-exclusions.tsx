@@ -23,7 +23,7 @@ function EmptyState() {
       <Ionicons name="eye-off-outline" size={48} color={tw.color("gray-400")} style={tw`mb-3`} />
       <Text style={tw`text-gray-500 text-base text-center`}>No exclusions yet</Text>
       <Text style={tw`text-gray-400 text-sm text-center mt-1`}>
-        Species you exclude won&apos;t show up as targets
+        Add species you want to see again. They stay in your targets even though they&apos;re on your life list.
       </Text>
     </View>
   );

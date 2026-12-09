@@ -11,7 +11,7 @@ type TargetRichHotspotControlsProps = {
 const PERCENT_STEP = 10;
 const MIN_PERCENT = 10;
 
-function StepperButton({
+export function StepperButton({
   icon,
   onPress,
   disabled,
